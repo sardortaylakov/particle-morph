@@ -19,9 +19,9 @@ export const phases = [
 export function getPhase(elapsed: number) {
   for (let index = 0; index < phases.length - 1; index++) {
     const { duration } = phases[index];
-    if (elapsed < duration) return { index, progress: elapsed / duration };
+    if (elapsed < duration) return { index, progress: elapsed / duration, elapsedInPhase: elapsed };
     elapsed -= duration;
   }
 
-  return { index: phases.length - 1, progress: 1 };
+  return { index: phases.length - 1, progress: 1, elapsedInPhase: elapsed };
 }

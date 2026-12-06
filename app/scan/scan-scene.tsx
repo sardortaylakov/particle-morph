@@ -20,6 +20,7 @@ type SceneProps = {
 
 const modelSize = 4.25;
 const maxParticleCount = Math.max(...Object.values(particleLimits));
+const initialYaw = -0.32;
 const rotationSpeed = 0.22; // Radians per second.
 const cameraOptions = { position: [0, 2.8, 12] as [number, number, number], near: 0.1, far: 30 };
 
@@ -157,7 +158,7 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
     const time = elapsed.current;
     if (!paused) elapsed.current += Math.min(delta, 0.1);
 
-    const { index, progress } = getPhase(time);
+    const { index, progress, elapsedInPhase } = getPhase(time);
     const phase = phases[index];
     if (index !== lastPhase.current) {
       lastPhase.current = index;
@@ -165,7 +166,7 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
     }
 
     const scanProgress = THREE.MathUtils.clamp(
-      (progress * scanDuration - scanLeadIn) / (scanDuration - scanLeadIn),
+      (elapsedInPhase - scanLeadIn) / (scanDuration - scanLeadIn),
       0,
       1
     );
@@ -176,7 +177,15 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
     const { bottom, top } = scene.bounds[phase.model];
     const scanY = THREE.MathUtils.lerp(top + 0.13, bottom - 0.13, scanProgress);
 
-    bust.current.rotation.y = -0.32 + time * rotationSpeed;
+    let rotationTime = elapsedInPhase;
+    if (phase.kind === "morph") {
+      // Return to the common starting angle during the spiral, with no jump at either end.
+      const reset = THREE.MathUtils.smootherstep(progress, 0, 1);
+      rotationTime += scanDuration - (scanDuration + phase.duration) * reset;
+    } else if (phase.kind === "hold") {
+      rotationTime += scanDuration;
+    }
+    bust.current.rotation.y = initialYaw + rotationTime * rotationSpeed;
     uniforms.uTime.value = time;
     uniforms.uPair.value = phase.pair;
     uniforms.uMorph.value = phase.kind === "morph" ? progress : phase.model - phase.pair;
