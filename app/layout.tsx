@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Portfolio - 3D Particle Experience',
-  description: 'Advanced 3D particle morphing effect with Three.js',
+  title: 'Human Particle Hologram',
+  description: 'An interactive human bust rendered as glowing 3D particles.',
 };
 
 export default function RootLayout({

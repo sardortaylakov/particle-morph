@@ -70,6 +70,8 @@ export interface ShapeStage {
 export interface ParticleMorphConfig {
   stages: ShapeStage[];
   targetParticleCount?: ResponsiveValue<number>;
+  /** Limit the number drawn without regenerating particle geometry. Defaults to all generated particles. */
+  visibleParticleCount?: ResponsiveValue<number>;
   particleColor?: string; // Default color for all stages (can be overridden per stage)
   particleSize?: ResponsiveValue<number>;
   particleSizeRange?: {

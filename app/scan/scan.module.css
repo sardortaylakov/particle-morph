@@ -1,0 +1,130 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 44%, #181005 0%, #090603 36%, #020201 72%);
+  color: #f8e8c9;
+  font: 14px/1.45 system-ui, sans-serif;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.header {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 20px max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+}
+
+.header h1 {
+  color: #ffedcb;
+  font-size: clamp(21px, 3vw, 28px);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.back,
+.actions button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid #4a3926;
+  border-radius: 999px;
+  background: #130f0a;
+  color: #f8e8c9;
+  font: inherit;
+  text-decoration: none;
+}
+
+.back {
+  justify-self: start;
+}
+
+.actions {
+  display: flex;
+  justify-self: end;
+  gap: 8px;
+}
+
+.actions button {
+  min-width: 64px;
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.back:hover,
+.actions button:enabled:hover {
+  border-color: #a3824e;
+  background: #251a0d;
+}
+
+.back:focus-visible,
+.actions button:focus-visible {
+  outline: 2px solid #f8d28b;
+  outline-offset: 3px;
+}
+
+.footer {
+  z-index: 1;
+  grid-row: 3;
+  justify-self: center;
+  width: min(312px, calc(100vw - 40px));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  text-align: center;
+  pointer-events: none;
+}
+
+.sequence {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  color: #ad9d86;
+  list-style: none;
+}
+
+.sequence li {
+  padding-top: 6px;
+  border-top: 2px solid #4b3926;
+}
+
+.sequence li[data-complete="true"] {
+  border-color: #8d6738;
+}
+
+.sequence li[aria-current="step"] {
+  border-color: #f8d28b;
+  color: #f8d28b;
+}
+
+.status {
+  margin-top: 8px;
+  color: #dfd0b7;
+}
+
+@media (max-width: 620px) {
+  .header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .header h1 {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}

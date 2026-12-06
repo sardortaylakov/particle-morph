@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useScrollProgress } from '../hooks/useScrollProgress';
@@ -8,6 +8,7 @@ import { useMultiShapeMorphGeometry } from '../hooks/useMultiShapeMorphGeometry'
 import { useInteractiveRotation } from '../hooks/useInteractiveRotation';
 import { useResponsive, resolveResponsiveValue } from '../hooks/useResponsive';
 import { ParticleMorphConfig, ShapeStage } from '../types';
+import { shuffleParticleIndices } from '../utils/shuffleParticleIndices';
 import vertexShader from '../shaders/particleMultiShapeMorph.vert.glsl';
 import fragmentShader from '../shaders/particleMorph.frag.glsl';
 
@@ -33,6 +34,7 @@ type ResolvedShapeStage = {
 function ParticleSystem({
   stages,
   targetParticleCount,
+  visibleParticleCount,
   particleColor,
   particleSize,
   particleSizeRange,
@@ -45,6 +47,7 @@ function ParticleSystem({
 }: {
   stages: ResolvedShapeStage[];
   targetParticleCount: number;
+  visibleParticleCount?: number;
   particleColor: string;
   particleSize: number;
   particleSizeRange: { min?: number; max?: number };
@@ -101,6 +104,21 @@ function ParticleSystem({
     sizeRangeMin,
     sizeRangeMax
   );
+
+  useLayoutEffect(() => {
+    if (!geometry || isLoading) return;
+    if (visibleParticleCount === undefined || Number.isNaN(visibleParticleCount)) {
+      geometry.setDrawRange(0, Infinity);
+      return;
+    }
+
+    const count = geometry.getAttribute('position').count;
+    if (!geometry.index) {
+      geometry.setIndex(shuffleParticleIndices(count));
+    }
+
+    geometry.setDrawRange(0, THREE.MathUtils.clamp(Math.round(visibleParticleCount), 0, count));
+  }, [geometry, isLoading, visibleParticleCount]);
 
   // Extract colors from stages - stage color takes priority over default particleColor
   const stageColors = useMemo(() => {
@@ -277,6 +295,7 @@ function ParticleSystem({
 export function ParticleMorph({
   stages,
   targetParticleCount = 5000,
+  visibleParticleCount,
   particleColor = '#ffffff',
   particleSize = 3,
   particleSizeRange = {
@@ -314,6 +333,9 @@ export function ParticleMorph({
   const resolvedParticleCount = Math.round(
     resolveResponsiveValue(targetParticleCount, currentWidth)
   );
+  const resolvedVisibleParticleCount = visibleParticleCount === undefined
+    ? undefined
+    : resolveResponsiveValue(visibleParticleCount, currentWidth);
   const resolvedParticleSize = resolveResponsiveValue(particleSize, currentWidth);
 
   // Resolve camera values
@@ -390,6 +412,7 @@ export function ParticleMorph({
           <ParticleSystem
             stages={resolvedStages}
             targetParticleCount={resolvedParticleCount}
+            visibleParticleCount={resolvedVisibleParticleCount}
             particleColor={particleColor}
             particleSize={resolvedParticleSize}
             particleSizeRange={particleSizeRange}

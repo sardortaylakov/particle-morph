@@ -88,6 +88,11 @@ function extractModelPositions(model: THREE.Group, targetSize: number = 5): Floa
   return new Float32Array(tempPositions);
 }
 
+/** Loads a GLB or glTF model as normalized triangle positions. */
+export async function loadModelPositions(modelPath: string, targetSize: number): Promise<Float32Array> {
+  return extractModelPositions(await loadModel(modelPath), targetSize);
+}
+
 /**
  * Generates particle positions from basic geometric shapes or 3D models
  * @param config - Shape configuration
@@ -117,8 +122,7 @@ export async function generateShapeParticles(
     if (!config.modelPath) {
       throw new Error('modelPath is required when type is "model"');
     }
-    const model = await loadModel(config.modelPath);
-    sourcePositions = extractModelPositions(model, size);
+    sourcePositions = await loadModelPositions(config.modelPath, size);
   } else if (config.type === 'sphere') {
     // Use Fibonacci sphere distribution for uniform particle spread
     // This avoids the grid pattern that THREE.SphereGeometry creates
@@ -180,16 +184,23 @@ export async function generateShapeParticles(
     }
   }
 
+  return sampleShapeParticles(sourcePositions, particleCount, sizeRangeMin, sizeRangeMax);
+}
+
+/** Samples particles from position data, using its triangle faces to fill any gaps. */
+export function sampleShapeParticles(
+  sourcePositions: Float32Array,
+  particleCount: number,
+  sizeRangeMin: number,
+  sizeRangeMax: number
+) {
   const vertexCount = sourcePositions.length / 3;
   const positions = new Float32Array(particleCount * 3);
   const animationSeeds = new Float32Array(particleCount * 3);
   const dampingFactors = new Float32Array(particleCount);
   const particleScales = new Float32Array(particleCount);
 
-  // For Fibonacci sphere, positions are already generated at the target count
-  if (config.type === 'sphere') {
-    positions.set(sourcePositions);
-  } else if (vertexCount === particleCount) {
+  if (vertexCount === particleCount) {
     // Exact match, use all vertices
     positions.set(sourcePositions);
   } else if (vertexCount > particleCount) {
