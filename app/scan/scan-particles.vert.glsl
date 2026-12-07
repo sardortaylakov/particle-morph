@@ -4,11 +4,13 @@ attribute vec3 animationSeed;
 attribute float particleScale;
 
 uniform vec3 uGold;
+uniform vec3 uAlert;
 uniform float uTime;
 uniform float uPair;
 uniform float uMorph;
 uniform float uScanY;
 uniform float uScanStrength;
+uniform float uDetection;
 uniform float uPixelRatio;
 uniform float uPointSize;
 
@@ -36,9 +38,11 @@ void main() {
 
   point += 0.017 * sin(animationSeed + uTime * vec3(1.15, 0.87, 1.3));
   float scanOffset = point.y - uScanY;
-  float highlight = (1.0 - smoothstep(0.015, 0.12, abs(scanOffset))) * uScanStrength;
+  float highlightWidth = mix(0.12, 0.17, uDetection);
+  float highlight = (1.0 - smoothstep(0.015, highlightWidth, abs(scanOffset))) * uScanStrength;
   float trail = step(0.0, scanOffset) * exp(-scanOffset * 7.0) * uScanStrength;
-  vColor = uGold * (1.0 + highlight * 1.65 + trail * 0.26);
+  vec3 color = mix(uGold, uAlert, highlight * 0.97 * uDetection);
+  vColor = color * (1.0 + highlight * mix(1.65, 2.1, uDetection) + trail * 0.26);
   vGlowSeed = dot(animationSeed, vec3(12.9898, 78.233, 1.0));
 
   vec4 viewPosition = modelViewMatrix * vec4(point, 1.0);

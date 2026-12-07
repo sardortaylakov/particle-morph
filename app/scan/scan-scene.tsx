@@ -10,18 +10,27 @@ import { shuffleParticleIndices } from "../../src/utils/shuffleParticleIndices";
 import { particleLimits } from "../particle-density";
 import particleVertexShader from "./scan-particles.vert.glsl";
 import sliceFragmentShader from "./scan-slice.frag.glsl";
-import { getPhase, models, phases, scanDuration, scanLeadIn } from "./sequence";
+import {
+  createScanDetections,
+  detectionsPerScan,
+  getPhase,
+  getScanState,
+  models,
+  phases,
+  scanDuration,
+  type ScanFrame,
+} from "./sequence";
 
 type SceneProps = {
   paused: boolean;
   replay: number;
-  onStatus: (status: number | "error") => void;
+  onStatus: (status: ScanFrame | "error") => void;
 };
 
 const modelSize = 4.25;
 const maxParticleCount = Math.max(...Object.values(particleLimits));
 const initialYaw = -0.32;
-const rotationSpeed = 0.22; // Radians per second.
+const rotationSpeed = 0.44; // Radians per second.
 const cameraOptions = { position: [0, 2.8, 12] as [number, number, number], near: 0.1, far: 30 };
 
 function orderByHeightAndAngle(positions: Float32Array) {
@@ -90,18 +99,21 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
   const bust = useRef<THREE.Group>(null);
   const slice = useRef<THREE.Mesh>(null);
   const elapsed = useRef(0);
-  const lastPhase = useRef(-1);
+  const detectionPoints = useRef<number[][]>([]);
+  const lastFrame = useRef<ScanFrame>();
   const camera = useThree((state) => state.camera);
   const { width, height } = useThree((state) => state.size);
   const visibleParticleCount = resolveResponsiveValue(particleLimits, width);
   const uniforms = useMemo(
     () => ({
       uGold: { value: new THREE.Color("#FAD991") },
+      uAlert: { value: new THREE.Color("#FF3E49") },
       uTime: { value: 0 },
       uPair: { value: 0 },
       uMorph: { value: 0 },
       uScanY: { value: 0 },
       uScanStrength: { value: 0 },
+      uDetection: { value: 0 },
       uPixelRatio: { value: 1 },
       uPointSize: { value: 4.4 },
       uProgress: { value: 0 },
@@ -141,15 +153,18 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
   }, [scene, visibleParticleCount]);
 
   useLayoutEffect(() => {
-    const verticalFrame = Math.max(100, height - (height < 480 ? 170 : 150));
-    camera.zoom = Math.min(width / 6.15, verticalFrame / 5.4);
+    const hasSideCallouts = width >= 640;
+    const verticalFrame = Math.max(100, height - (hasSideCallouts ? 150 : 20));
+    const horizontalFrame = hasSideCallouts ? width - 2 * (Math.min(width * 0.22, 232) + 30) : width;
+    camera.zoom = Math.min(horizontalFrame / (hasSideCallouts ? 5.0 : 5.7), verticalFrame / 5.4);
     camera.updateProjectionMatrix();
     uniforms.uPointSize.value = THREE.MathUtils.clamp(camera.zoom / 25 + 0.85, 3.2, 4.6);
   }, [camera, height, uniforms, width]);
 
   useLayoutEffect(() => {
     elapsed.current = 0;
-    lastPhase.current = -1;
+    detectionPoints.current = models.map(createScanDetections);
+    lastFrame.current = undefined;
   }, [replay]);
 
   useFrame(({ gl }, delta) => {
@@ -160,20 +175,20 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
 
     const { index, progress, elapsedInPhase } = getPhase(time);
     const phase = phases[index];
-    if (index !== lastPhase.current) {
-      lastPhase.current = index;
-      onStatus(index);
-    }
-
-    const scanProgress = THREE.MathUtils.clamp(
-      (elapsedInPhase - scanLeadIn) / (scanDuration - scanLeadIn),
-      0,
-      1
-    );
-    const scanStrength = phase.kind === "scan"
+    const scan = phase.kind === "scan"
+      ? getScanState(elapsedInPhase, detectionPoints.current[phase.model])
+      : undefined;
+    const scanProgress = scan?.progress ?? 0;
+    const scanStrength = scan
       ? THREE.MathUtils.smoothstep(scanProgress, 0, 0.08) *
         (1 - THREE.MathUtils.smoothstep(scanProgress, 0.94, 1))
       : 0;
+    const completedScans = phase.kind === "hold" ? models.length : phase.model;
+    const revealed = completedScans * detectionsPerScan + (scan?.revealed ?? 0);
+    if (index !== lastFrame.current?.index || revealed !== lastFrame.current.revealed) {
+      lastFrame.current = { index, revealed };
+      onStatus(lastFrame.current);
+    }
     const { bottom, top } = scene.bounds[phase.model];
     const scanY = THREE.MathUtils.lerp(top + 0.13, bottom - 0.13, scanProgress);
 
@@ -191,6 +206,7 @@ function BustAnimation({ paused, replay, onStatus }: SceneProps) {
     uniforms.uMorph.value = phase.kind === "morph" ? progress : phase.model - phase.pair;
     uniforms.uScanY.value = scanY;
     uniforms.uScanStrength.value = scanStrength;
+    uniforms.uDetection.value = scan?.detecting ? 1 : 0;
     uniforms.uPixelRatio.value = gl.getPixelRatio();
     slice.current.visible = scanStrength > 0;
     if (slice.current.visible) slice.current.geometry = scene.scanSurfaces[phase.model];
